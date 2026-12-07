@@ -1,3 +1,23 @@
+# Project: Wedding Invitation Website
+
+A wedding invitation website built with Next.js (App Router, TypeScript, Tailwind CSS).
+
+## Mobile-first
+
+- This is a **mobile-first application**. Guests will open the invitation mainly on their phones.
+- Design and build for small screens first (around 360-430px wide), then scale up to tablet and desktop with Tailwind breakpoints (`sm:`, `md:`, `lg:`).
+- Write base styles for mobile and use min-width breakpoints for larger screens.
+- Use touch-friendly tap targets (at least 44px) and readable text sizes.
+- Keep pages light and fast on mobile networks: optimize images (`next/image`) and avoid heavy scripts.
+
+## Colors
+
+- The color palette is **beige-related**: warm, soft, neutral tones.
+- Use beige, cream, sand, and warm brown or taupe shades for backgrounds, text, and accents.
+- Avoid harsh, saturated, or cool colors unless the design specifically calls for them.
+- Define palette colors as CSS variables / Tailwind theme tokens in `src/app/globals.css` and reuse them. Do not hard-code hex values in components.
+- The exact shades will follow the design provided by the user.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

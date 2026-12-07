@@ -10,6 +10,9 @@ const ROAD =
   "M150 0 C150 60 60 60 62 140 C64 220 238 210 238 295 C238 380 62 370 64 450 C65 485 150 460 150 500";
 const SCENE_W = 300;
 const SCENE_H = 540;
+/** Box around the car drawing (incl. beams and shadow), in scene units. */
+const CAR_W = 50;
+const CAR_H = 100;
 
 /** Where on screen (fraction of the viewport height) the car is held. */
 const CAR_LINE = 0.55;
@@ -130,7 +133,7 @@ function Pin() {
 export default function Venue() {
   const sceneRef = useRef<HTMLDivElement>(null);
   const pathRef = useRef<SVGPathElement>(null);
-  const carRef = useRef<SVGGElement>(null);
+  const carRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const scene = sceneRef.current;
@@ -138,45 +141,69 @@ export default function Venue() {
     const car = carRef.current;
     if (!scene || !path || !car) return;
 
+    // Sample the road once (position and heading at even distances) so a
+    // scroll frame never has to query the SVG path.
     const total = path.getTotalLength();
-    // y along the road, so a screen position can be turned into a distance
-    const STEPS = 240;
+    const STEPS = 400;
+    const xs: number[] = [];
     const ys: number[] = [];
+    const angles: number[] = [];
     for (let i = 0; i <= STEPS; i++) {
-      ys.push(path.getPointAtLength((total * i) / STEPS).y);
+      const len = (total * i) / STEPS;
+      const here = path.getPointAtLength(len);
+      const ahead = path.getPointAtLength(Math.min(total, len + 2));
+      const behind = path.getPointAtLength(Math.max(0, len - 2));
+      xs.push(here.x);
+      ys.push(here.y);
+      // nose points along the direction of travel (the car is drawn nose-up)
+      angles.push(
+        (Math.atan2(ahead.y - behind.y, ahead.x - behind.x) * 180) / Math.PI + 90,
+      );
     }
     const lastY = ys[STEPS];
 
-    const lengthAt = (y: number) => {
+    /** Fractional sample index where the road reaches height `y`. */
+    const indexAt = (y: number) => {
       if (y <= ys[0]) return 0;
-      if (y >= lastY) return total;
+      if (y >= lastY) return STEPS;
       let i = 1;
       while (i < STEPS && ys[i] < y) i++;
-      const t = (y - ys[i - 1]) / Math.max(0.0001, ys[i] - ys[i - 1]);
-      return (total * (i - 1 + t)) / STEPS;
+      return i - 1 + (y - ys[i - 1]) / Math.max(0.0001, ys[i] - ys[i - 1]);
     };
 
     let frame = 0;
+    let placed = false;
+    let arrived: boolean | null = null;
 
     const update = () => {
       frame = 0;
       const rect = scene.getBoundingClientRect();
+      const vh = window.innerHeight;
+      // nothing to move while the road is well off screen
+      if (placed && (rect.bottom < -vh || rect.top > vh * 2)) return;
+
       const scale = rect.width / SCENE_W;
-      const y = (window.innerHeight * CAR_LINE - rect.top) / scale;
+      const y = (vh * CAR_LINE - rect.top) / scale;
 
-      const len = lengthAt(y);
-      const here = path.getPointAtLength(len);
-      const ahead = path.getPointAtLength(Math.min(total, len + 2));
-      const behind = path.getPointAtLength(Math.max(0, len - 2));
-      // nose points along the direction of travel (the car is drawn nose-up)
-      const angle =
-        (Math.atan2(ahead.y - behind.y, ahead.x - behind.x) * 180) / Math.PI + 90;
+      const at = indexAt(y);
+      const i = Math.min(STEPS - 1, Math.floor(at));
+      const t = at - i;
+      const x = xs[i] + (xs[i + 1] - xs[i]) * t;
+      const py = ys[i] + (ys[i + 1] - ys[i]) * t;
+      const turn = ((angles[i + 1] - angles[i] + 540) % 360) - 180;
+      const angle = angles[i] + turn * t;
 
-      car.setAttribute(
-        "transform",
-        `translate(${here.x.toFixed(2)} ${here.y.toFixed(2)}) rotate(${angle.toFixed(2)})`,
-      );
-      scene.toggleAttribute("data-arrived", y >= lastY - 2);
+      // the car box is CAR_W x CAR_H scene units, centred on the road point
+      const left = (x - CAR_W / 2) * scale;
+      const top = (py - CAR_H / 2) * scale;
+      car.style.transform = `translate3d(${left.toFixed(1)}px, ${top.toFixed(1)}px, 0) rotate(${angle.toFixed(1)}deg)`;
+      placed = true;
+
+      const isArrived = y >= lastY - 2;
+      if (isArrived !== arrived) {
+        arrived = isArrived;
+        scene.toggleAttribute("data-arrived", isArrived);
+      }
     };
 
     const schedule = () => {
@@ -212,10 +239,16 @@ export default function Venue() {
           {/* invisible copy used to measure the road */}
           <path ref={pathRef} d={ROAD} fill="none" stroke="none" />
           <Pin />
-          <g ref={carRef} className="venue__car">
-            <Car />
-          </g>
         </svg>
+        {/* the car is its own layer so moving it never repaints the road */}
+        <div ref={carRef} className="venue__car" aria-hidden="true">
+          <svg
+            className="venue__car-svg"
+            viewBox={`${-CAR_W / 2} ${-CAR_H / 2} ${CAR_W} ${CAR_H}`}
+          >
+            <Car />
+          </svg>
+        </div>
       </div>
 
       <div className="venue__details">

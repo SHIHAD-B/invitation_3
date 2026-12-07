@@ -22,7 +22,8 @@ const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
  *  - Finally the pin releases and `children` (countdown, calendar, RSVP)
  *    scroll up as normal.
  *
- * Progress is written to CSS variables on the root; visuals live in CSS.
+ * Progress is written to CSS variables on the pinned stage (not the root,
+ * which holds every later section); visuals live in CSS.
  */
 export default function Union({
   stage,
@@ -41,39 +42,53 @@ export default function Union({
     const pinned = stageRef.current;
     if (!root || !track || !pinned) return;
 
-    const items = Array.from(root.querySelectorAll<HTMLElement>("[data-stage]"));
+    const items = Array.from(pinned.querySelectorAll<HTMLElement>("[data-stage]"));
     // the page right above: its text dissolves as this one arrives
     const previous = root.previousElementSibling as HTMLElement | null;
     const fading = previous?.querySelector<HTMLElement>(".ceremony__content") ?? null;
+
+    // only touch a style when its value changes
+    const written = new Map<string, string>();
+    const changed = (key: string, value: string) => {
+      if (written.get(key) === value) return false;
+      written.set(key, value);
+      return true;
+    };
+    const set = (name: string, value: string) => {
+      if (changed(name, value)) pinned.style.setProperty(name, value);
+    };
 
     let frame = 0;
 
     const update = () => {
       frame = 0;
+      // read all layout first, then write
       const vh = window.innerHeight;
       const distance = Math.max(1, track.offsetHeight - pinned.offsetHeight);
       const p = clamp(-track.getBoundingClientRect().top / distance);
+      const previousBottom = previous ? previous.getBoundingClientRect().bottom : 0;
 
       const travel = easeOut(range(p, 0.04, 0.42));
       const meet = range(p, 0.4, 0.56);
       const rise = easeInOut(range(p, 0.55, 0.78));
 
-      const s = root.style;
-      s.setProperty("--in", (1 - travel).toFixed(4));
-      s.setProperty("--flash", Math.sin(Math.PI * meet).toFixed(3));
-      s.setProperty("--rise", rise.toFixed(4));
+      set("--in", (1 - travel).toFixed(4));
+      set("--flash", Math.sin(Math.PI * meet).toFixed(3));
+      set("--rise", rise.toFixed(4));
 
-      items.forEach((el) => {
+      items.forEach((el, n) => {
         const i = Number(el.dataset.stage ?? 0);
         const t = easeOut(range(p, 0.64 + i * 0.06, 0.82 + i * 0.06));
-        el.style.opacity = t.toFixed(3);
-        el.style.translate = `0 ${((1 - t) * 18).toFixed(1)}px`;
+        const o = t.toFixed(3);
+        if (changed(`item${n}`, o)) {
+          el.style.opacity = o;
+          el.style.translate = `0 ${((1 - t) * 18).toFixed(1)}px`;
+        }
       });
 
-      if (fading && previous) {
-        const bottom = previous.getBoundingClientRect().bottom;
-        const o = clamp((bottom - vh * 0.15) / (vh * 0.65));
-        fading.style.opacity = o.toFixed(3);
+      if (fading) {
+        const o = clamp((previousBottom - vh * 0.15) / (vh * 0.65)).toFixed(3);
+        if (changed("fading", o)) fading.style.opacity = o;
       }
     };
 

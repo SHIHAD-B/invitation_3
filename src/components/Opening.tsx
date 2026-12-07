@@ -20,7 +20,9 @@ const REVEAL_AT = 0.74;
  *  0.74 - 1.00  hero lifts away, second page settles in
  *
  * The hero is pinned (sticky) while the user scrolls through a tall track.
- * Progress is written to CSS variables on the root; all visuals live in CSS.
+ * Progress is written to CSS variables on the pinned stage (and the page
+ * zoom on the second page itself); all visuals live in CSS. Variables are
+ * kept off the root so a scroll frame doesn't restyle the whole invitation.
  */
 export default function Opening({
   stage,
@@ -38,14 +40,43 @@ export default function Opening({
     const track = trackRef.current;
     const stage = stageRef.current;
     if (!root || !track || !stage) return;
+    const page = track.nextElementSibling as HTMLElement | null;
+
+    // only touch a variable when its value changes
+    const written = new Map<string, string>();
+    const set = (el: HTMLElement, name: string, value: string) => {
+      if (written.get(name) === value) return;
+      written.set(name, value);
+      el.style.setProperty(name, value);
+    };
+
+    // Items fade in as they enter the bottom 92% of the screen (or are
+    // already above it), watched by the browser instead of per frame.
+    let observer: IntersectionObserver | null = null;
+    const startReveal = () => {
+      if (observer) return;
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting || entry.boundingClientRect.top < 0) {
+              entry.target.classList.add("is-visible");
+              io.unobserve(entry.target);
+            }
+          }
+        },
+        { rootMargin: "0px 0px -8% 0px" },
+      );
+      root.querySelectorAll(".js-reveal:not(.is-visible)").forEach((el) => io.observe(el));
+      observer = io;
+    };
 
     let frame = 0;
+    let done: boolean | null = null;
 
     const update = () => {
       frame = 0;
-      const vh = window.innerHeight;
-      // measure the real pinned height (100dvh) so mobile toolbars can't
-      // make the progress finish before the hero actually un-pins
+      // measure the real pinned height so mobile toolbars can't make the
+      // progress finish before the hero actually un-pins
       const distance = Math.max(1, track.offsetHeight - stage.offsetHeight);
       const p = clamp(-root.getBoundingClientRect().top / distance);
 
@@ -55,28 +86,20 @@ export default function Opening({
       // hero is fully gone exactly when the page reaches the top
       const lift = easeInOut(range(p, REVEAL_AT, 1));
 
-      const s = root.style;
-      s.setProperty("--p", p.toFixed(4));
-      s.setProperty("--text-o", (1 - text).toFixed(3));
-      s.setProperty("--text-y", `${(-28 * text).toFixed(1)}px`);
-      s.setProperty("--zoom", (1 + zoom * 3.4).toFixed(3));
-      s.setProperty("--veil", veil.toFixed(3));
-      s.setProperty("--stage-o", (1 - lift).toFixed(3));
-      s.setProperty("--page-zoom", (1 + (1 - lift) * 0.14).toFixed(4));
+      set(stage, "--text-o", (1 - text).toFixed(3));
+      set(stage, "--text-y", `${(-28 * text).toFixed(1)}px`);
+      set(stage, "--zoom", (1 + zoom * 3.4).toFixed(3));
+      set(stage, "--veil", veil.toFixed(3));
+      set(stage, "--stage-o", (1 - lift).toFixed(3));
+      if (page) set(page, "--page-zoom", (1 + (1 - lift) * 0.14).toFixed(4));
 
-      // reveal second-page items once the hero has lifted away
-      const revealed = p >= REVEAL_AT;
-      root.toggleAttribute("data-revealed", revealed);
-      root.toggleAttribute("data-done", p >= 0.995);
-      if (revealed) {
-        root
-          .querySelectorAll<HTMLElement>(".js-reveal:not(.is-visible)")
-          .forEach((el) => {
-            if (el.getBoundingClientRect().top < vh * 0.92) {
-              el.classList.add("is-visible");
-            }
-          });
+      const isDone = p >= 0.995;
+      if (isDone !== done) {
+        done = isDone;
+        root.toggleAttribute("data-done", isDone);
       }
+      // reveal second-page items once the hero has lifted away
+      if (p >= REVEAL_AT) startReveal();
     };
 
     const schedule = () => {
@@ -90,6 +113,7 @@ export default function Opening({
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       if (frame) cancelAnimationFrame(frame);
+      observer?.disconnect();
     };
   }, []);
 

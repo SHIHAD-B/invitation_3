@@ -419,12 +419,12 @@ body {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  min-height: 100dvh;
+  min-height: 100lvh;
   display: flex;
   flex-direction: column;
   align-items: center;
   /* clears the chandelier in the backdrop */
-  padding: 35dvh 1.5rem 3rem;
+  padding: 35svh 1.5rem 3rem;
   text-align: center;
   background-color: var(--cream);
 }
@@ -612,7 +612,7 @@ html[data-opened] .feather {
   flex-direction: column;
   align-items: center;
   font-weight: 500;
-  font-size: clamp(3.1rem, min(15vw, 8.5dvh), 5.2rem);
+  font-size: clamp(3.1rem, min(15vw, 8.5svh), 5.2rem);
   line-height: 1;
   letter-spacing: 0.005em;
   color: var(--brown);
@@ -677,7 +677,7 @@ html[data-opened] .hero__bg {
 /* tablets / laptops / desktops */
 @media (min-width: 768px) {
   .hero {
-    padding-top: 36dvh;
+    padding-top: 36svh;
   }
   .hero__content {
     max-width: 34rem;
@@ -697,7 +697,7 @@ html[data-opened] .hero__bg {
 /* wide screens: backdrop switches to landscape, tighten the text block */
 @media (min-aspect-ratio: 1/1) {
   .hero {
-    padding-top: 36dvh;
+    padding-top: 36svh;
   }
   .hero__salaam {
     max-width: 22rem;
@@ -715,10 +715,10 @@ html[data-opened] .hero__bg {
       linear-gradient(to bottom, transparent 75%, rgba(251, 243, 223, 0.4));
   }
   .hero__names {
-    font-size: clamp(3rem, 10dvh, 5.8rem);
+    font-size: clamp(3rem, 10svh, 5.8rem);
   }
   .hero__invite {
-    font-size: clamp(1.05rem, 2.6dvh, 1.45rem);
+    font-size: clamp(1.05rem, 2.6svh, 1.45rem);
   }
 }
 
@@ -732,23 +732,29 @@ html[data-opened] .hero__bg {
   overflow: clip; /* clip (not hidden) keeps sticky working */
 }
 
-/* scroll distance used by the zoom: 180dvh on top of the pinned screen */
+/* scroll distance used by the zoom: 180lvh on top of the pinned screen.
+   lvh/svh (not dvh) so Android's collapsing URL bar can't resize the page
+   mid-scroll. */
 .opening__track {
-  height: 280dvh;
+  height: 280lvh;
 }
 
 .opening__stage {
   position: sticky;
   top: 0;
   z-index: 2;
-  height: 100dvh;
+  height: 100lvh;
   overflow: hidden;
   pointer-events: none;
   opacity: var(--stage-o, 1);
+  will-change: opacity;
 }
 /* once the transition is over the hero (and its cream veil) must not show */
 .opening[data-done] .opening__stage {
   visibility: hidden;
+}
+.opening[data-done] .opening__stage * {
+  animation-play-state: paused;
 }
 .opening__stage .hero {
   height: 100%;
@@ -771,6 +777,7 @@ html[data-opened] .hero__bg {
 .opening .hero__glow,
 .opening .feathers {
   opacity: var(--text-o, 1);
+  will-change: opacity;
 }
 
 /* the light of the doorway washes the screen out before the page appears */
@@ -779,6 +786,7 @@ html[data-opened] .hero__bg {
   inset: 0;
   z-index: 3;
   opacity: var(--veil, 0);
+  will-change: opacity;
   background: radial-gradient(
     circle at 50% 72%,
     var(--ivory) 0%,
@@ -792,8 +800,8 @@ html[data-opened] .hero__bg {
 .sacred {
   position: relative;
   z-index: 1;
-  margin-top: -100dvh; /* sits under the pinned hero until it lifts away */
-  min-height: 100dvh;
+  margin-top: -100lvh; /* sits under the pinned hero until it lifts away */
+  min-height: 100svh;
   display: flex;
   justify-content: center;
   padding: 4.5rem 1.75rem 4.5rem;
@@ -801,6 +809,9 @@ html[data-opened] .hero__bg {
   /* page arrives from slightly "closer", as if the zoom carried on */
   transform-origin: 50% 25%;
   scale: var(--page-zoom, 1);
+}
+.opening:not([data-done]) > .sacred {
+  will-change: scale;
 }
 
 .sacred__floral {
@@ -1085,7 +1096,7 @@ html[data-opened] .hero__bg {
 .ceremony {
   position: relative;
   z-index: 1;
-  min-height: 100dvh;
+  min-height: 100svh;
   display: flex;
   justify-content: center;
   padding: 6rem 2.25rem 6rem;
@@ -1237,20 +1248,17 @@ html[data-opened] .hero__bg {
 .union {
   position: relative;
   z-index: 1;
-  --in: 1;
-  --flash: 0;
-  --rise: 0;
 }
 
-/* scroll distance of the pinned screen: 200dvh on top of the screen itself */
+/* scroll distance of the pinned screen: 200lvh on top of the screen itself */
 .union__track {
-  height: 300dvh;
+  height: 300lvh;
 }
 
 .union__stage {
   position: sticky;
   top: 0;
-  height: 100dvh;
+  height: 100lvh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -1258,6 +1266,9 @@ html[data-opened] .hero__bg {
   justify-content: center;
   padding: 10.5rem 2.25rem 3rem;
   text-align: center;
+  --in: 1;
+  --flash: 0;
+  --rise: 0;
 }
 
 /* ---- The two rings ---- */
@@ -1268,12 +1279,14 @@ html[data-opened] .hero__bg {
   position: absolute;
   z-index: 1;
   left: 50%;
-  top: calc(50dvh + (var(--emblem-y) - 50dvh) * var(--rise));
+  top: 50lvh;
   width: var(--rw);
   aspect-ratio: 3 / 2;
-  translate: -50% -50%;
+  /* rises via translate, not top, so it never triggers layout */
+  translate: -50% calc(-50% + (var(--emblem-y) - 50lvh) * var(--rise));
   scale: calc(1 - 0.62 * var(--rise));
   pointer-events: none;
+  will-change: translate, scale;
 }
 
 .rings__defs {
@@ -1336,6 +1349,7 @@ html[data-opened] .hero__bg {
   scale: calc(0.6 + var(--flash) * 0.6);
   border-radius: 50%;
   opacity: var(--flash);
+  will-change: opacity, scale;
   background: radial-gradient(
     circle,
     rgba(255, 246, 205, 0.95),
@@ -1432,7 +1446,7 @@ html[data-opened] .hero__bg {
 .union__rest {
   position: relative;
   z-index: 2;
-  margin: -12dvh auto 0;
+  margin: -12svh auto 0;
   width: 100%;
   max-width: 28rem;
   padding: 0 2.25rem 8rem;
@@ -1807,6 +1821,7 @@ html[data-opened] .hero__bg {
 }
 
 .venue__scene {
+  position: relative;
   width: 100%;
   aspect-ratio: 300 / 540;
   /* the road fades in from the page above */
@@ -1845,6 +1860,23 @@ html[data-opened] .hero__bg {
 }
 
 /* ---- Car ---- */
+
+/* 50 x 100 units of the 300 x 540 scene; moved by <Venue /> with a transform */
+.venue__car {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% * 50 / 300);
+  aspect-ratio: 1 / 2;
+  pointer-events: none;
+  will-change: transform;
+}
+.venue__car-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
 
 .venue__car-shadow {
   fill: rgba(40, 24, 8, 0.32);
@@ -2685,10 +2717,12 @@ html:not([data-opened]) .music {
 .music__bars i {
   display: block;
   width: 0.2rem;
-  height: 0.35rem;
+  height: 1.35rem;
   border-radius: 999px;
   background: currentColor;
-  transition: height 0.25s ease;
+  /* scaled, not resized, so the bars animate off the main thread */
+  transform: scaleY(0.26);
+  transition: transform 0.25s ease;
 }
 .music[data-playing="true"] .music__bars i {
   animation: music-bar 0.9s ease-in-out infinite;
@@ -2719,10 +2753,10 @@ html:not([data-opened]) .music {
 @keyframes music-bar {
   0%,
   100% {
-    height: 0.35rem;
+    transform: scaleY(0.26);
   }
   50% {
-    height: 1.35rem;
+    transform: scaleY(1);
   }
 }
 @keyframes music-ripple {
@@ -2741,6 +2775,6 @@ html:not([data-opened]) .music {
   }
   .music[data-playing="true"] .music__bars i {
     animation: none;
-    height: 0.9rem;
+    transform: scaleY(0.67);
   }
 }

@@ -43,7 +43,7 @@ export default function Ceremony() {
 
       <div className="ceremony__content">
         <Family
-          parents={["Shoukaith Ali", "Farijan"]}
+          parents={["Shoukath Ali", "Farijan"]}
           relation="Granddaughter of Late Yusif Haji & Late Muhammed"
           step={0}
         />
